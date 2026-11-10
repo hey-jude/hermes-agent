@@ -939,7 +939,10 @@ def apply_config_bootstrap_env(backend_names, home: Path | None = None, project_
 
 def _dotenv_rewrite(raw: bytes) -> str | None:
     """The gateway's UTF-8 replacement text, or None to parse the original bytes instead."""
-    from hermes_cli.config import _sanitize_env_lines
+    # Leaf module on purpose — never ``hermes_cli.config``: this sanitize runs BEFORE the .env
+    # values are published, so importing the config layer here would let the provider/plugin
+    # layer import first and snapshot a half-loaded environment.
+    from hermes_cli.env_lines import sanitize_env_lines as _sanitize_env_lines
 
     # UTF-32 LE shares its prefix with UTF-16 LE. Never rewrite a UTF-32 file.
     if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
