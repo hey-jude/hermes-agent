@@ -939,7 +939,7 @@ def test_launch_home_secrets_config_ignores_a_routed_home_override(tmp_path, mon
     assert sorted(env_loader._load_secrets_config(launch)["vault"]["env"]) == ["A", "B", "C", "D"]
 
 
-def test_dotenv_published_before_the_config_layer_imports(tmp_path):
+def test_dotenv_published_before_the_config_layer_imports(tmp_path, monkeypatch):
     """Publishing .env must precede every import of ``hermes_cli.config``.
 
     The config layer imports the provider/plugin entry points, and some plugins read their
@@ -952,6 +952,15 @@ def test_dotenv_published_before_the_config_layer_imports(tmp_path):
     repo_root = Path(__file__).resolve().parents[2]
     env_file = tmp_path / ".env"
     env_file.write_text("CONTRACT_PROBE_VAR=present\n", encoding="utf-8")
+    # The live-system guard asks ``gateway.status`` whether a spawned command could eventually
+    # launch a gateway, and that asks for this install's launcher name by probing
+    # ``<repo parent>/manifest.json`` — which is the real ``~/.hermes`` when the checkout lives
+    # inside it. Pin the answer so the guard never does real-home I/O for a dotenv test.
+    from gateway import status as gateway_status
+
+    monkeypatch.setattr(
+        gateway_status, "cli_launcher_names", lambda: frozenset({"hermes", "hermes.exe"})
+    )
     script = f"""
 import os, sys
 sys.path.insert(0, {str(repo_root)!r})
